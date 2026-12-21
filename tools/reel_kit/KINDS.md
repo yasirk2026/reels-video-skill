@@ -38,7 +38,9 @@ In `shots.py` you can also set `FACE_Y` (where the face sits in the avatar video
 - **words**: big words that rise as you say them; words in `gold` go on a maroon pill. Use your exact spoken words.
   `dict(at="nobody asks for that", kind="words", lines=[["NOBODY", "ASKS"], ["FOR", "THAT"]], gold={"NOBODY"}, size=120)`
   Default layout `talk` (white text over you). With `layout="split"` it sits on a cream card above you.
-- **cta**: the ending. `dict(at="want me to check yours", kind="cta", line="Free SEO + AI search audit", button="Link in bio", button_at="link", sub="or DM me AUDIT")`
+  With the coded 3D avatar, always use `layout="split"` (size 86-102) so the words never cover its head or eyes.
+- **cta**: the ending. `dict(at="want me to check yours", kind="cta", layout="split", line="Free SEO, GEO & AEO audit", button="Link in bio", button_at="link", sub="or DM me AUDIT")`
+  With the coded avatar use `layout="split"`: dark text on the cream card above the avatar, its hands open below.
 
 ## Proof on screen
 - **screen**: your screenshot (`.png`/`.jpg`) or screen recording (`.mp4`) in a browser window.
@@ -46,6 +48,7 @@ In `shots.py` you can also set `FACE_Y` (where the face sits in the avatar video
   - `mark=(x, y, w, h)` in the screenshot's own pixels (read them off the image): one box, the rest dims.
   - `zoom=1.6` zooms on the mark (or on `focus=(x, y)`) on `zoom_at`, or right after the mark lands.
   - `scroll=600` starts 600 image pixels down. `mstart=3.0` starts a recording 3 s in.
+  - Mockups from `tools/make_mockups.py` (educational reels only) go here too; they must not draw their own browser bar.
 - **gsc**: a clean re-drawn Search Console Performance card with your real numbers and line chart.
   `dict(at="impressions going up", kind="gsc", clicks="312", impressions="48.3K", ctr="0.6%", position="9.4", on=("clicks", "impressions"), range="Last 3 months", dates=("Sep 21", "Dec 20"), series={"impressions": [8, 11, 14, 19, 26, 38], "clicks": [30, 29, 31, 28, 27, 27]}, draw_at="up", mark="clicks", mark_at="flat")`
   Only real numbers from your own Search Console. Give only the tiles you have. `series` is the line's shape

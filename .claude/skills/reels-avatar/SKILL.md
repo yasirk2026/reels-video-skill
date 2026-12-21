@@ -1,40 +1,63 @@
 ---
 name: reels-avatar
-description: Get an AI avatar video of Yasir that lip-syncs to his own cleaned voice (never an AI voice), in 9:16 for a reel, check it lines up with the voice, and frame it. Use when a reel needs his avatar, when he asks which avatar tool to use or how to make one, or when the avatar's lips don't match.
+description: Make the avatar video of Yasir that talks on screen in a reel, lip-synced to his own cleaned voice (never an AI voice) - by default the free coded 3D stage-presenter avatar built by tools/make_3d_avatar.py, or optionally a paid HeyGen/Hedra avatar - then check the sync and frame it. Use when a reel needs his avatar, when he asks how the avatar looks or moves, or when the avatar's lips or framing are off.
 ---
 
 # Avatar with his own voice
 
-He doesn't show his face on camera yet, so an AI avatar of him talks on screen. The voice is always his real
-recording; the avatar tool only moves the lips to it. Only make avatars of Yasir himself, never of someone else.
+He doesn't show his face on camera yet, so an avatar of him talks on screen. The voice is always his real recording;
+the avatar only moves to it. Only make avatars of Yasir himself, never of someone else.
 
-## Make it
-1. The voice must be final first: `audio/voice_final.wav` from the `reels-audio` skill (fillers and pauses cut).
-   If the raw recording is uploaded, the avatar's mouth keeps the fillers and nothing will line up.
-2. In his avatar tool, make a video from that audio file, not from a typed script, and not with an AI voice. Tools
-   that do this (check current plans and prices on their sites; he chooses and pays, you never sign up for him):
-   - **HeyGen**: a photo avatar or a personal avatar from a short video of him; you upload audio as the script.
-     First video free, paid plans after.
+The voice must be final first: `audio/voice_final.wav` and `audio/words_final.json` from the `reels-audio` skill
+(fillers and dead air cut, 1.3x pace, captions spellchecked). An avatar made from any other file won't line up.
+
+## Default: the coded 3D stage-presenter avatar (free)
+`python tools/make_3d_avatar.py reels/<name>` -> `assets/avatar.mp4` (1080x1920, 30 fps).
+It uses only Python's standard library, numpy, Pillow and FFmpeg: no API, no account, no extra pip packages.
+It reads `audio/voice_final.wav` for the lips and the shot cue times in `audio/words_final.json` + `shots.py` for the
+poses, and muxes `voice_final.wav` into the video so `avatar_sync.py` locks at +0.00 s (match 1.00).
+
+**Look (matched to his headshot). Keep all of these when changing the drawing:**
+- 3D directional shading on a gently tapered head and jaw, neck and shoulders.
+- Textured, swept-forward dark hair: layered fringe, tapered sides. Never a flat rounded dome.
+- Sleek dark rectangular glasses with a subtle lens sheen.
+- A soft, short contoured beard: a feathered (Gaussian-blurred) jaw mask. Never a blocky half circle.
+- Crisp cream collared button-down shirt under a deep maroon overshirt (#4A0F14 / #26070A).
+- Background: a warm cream-to-sand studio spotlight with a soft edge vignette. No circle or ring behind the head.
+
+**Motion and eye contact:**
+- `talk` shots: dead-centre eye contact (yaw 0.0, gaze_x 0.0). He never looks off to the side while addressing
+  the viewer.
+- `split` shots (`chat`, `screen`, `words`, `list`, `versus`): a smooth parallax head turn, eyes up (gaze_y < 0) and
+  arms and hands pointing up at the proof screen above him.
+- `cta`: both hands open and welcoming.
+- Lips follow the voice's loudness (RMS) frame by frame at 30 fps: closed smile, slightly open, wide open with tongue.
+  Natural blinks about every 3.5 s, brow lifts on stressed syllables, light breathing and nods.
+- Pose changes follow the shot cue times read from `words_final.json`, so rebuild the avatar whenever shots.py's
+  cues or the voice change.
+- Hands: a raised hand must read as pointing at phone size: index finger up with the thumb visible and the other
+  fingers curled. Check the storyboard stills; a lone finger in the middle of a fist can read as a rude gesture.
+
+**Framing:** `FACE_Y = 0.32` in shots.py works for both `talk` and `split` with this avatar. With it, use
+`layout="split"` for `words` and `cta` so text never covers the head or eyes (see `reels-edit`).
+
+## Optional, paid: HeyGen or Hedra
+For a realistic avatar from his photo or a short video of him:
+1. In the tool, make a video from the audio file `voice_final.wav`, not from a typed script, and not with an AI voice.
+   - **HeyGen**: photo avatar or personal avatar; upload audio as the script. First video free, paid plans after.
    - **Hedra**: animates a photo of him to an uploaded audio file.
-   - Any tool that takes "photo + audio in, talking video out" works the same way.
-3. Export settings: **9:16, 1080x1920**, the same length as the voice, a plain or softly blurred background (the
-   edit crops it; busy backgrounds fight the screens). Head and shoulders, face in the upper third, looking at camera.
-4. Save it as `reels/<name>/assets/avatar.mp4`.
+   He chooses and pays; never sign up or pay for him. Check current plans on their sites.
+2. Export 9:16, 1080x1920, same length as the voice, plain or softly blurred background, head and shoulders, face
+   in the upper third, looking at camera. Save as `reels/<name>/assets/avatar.mp4`.
+3. Set `FACE_Y` to where the face sits (usually 0.25-0.4) and check it in the storyboard.
 
-## Check it
+## Check the sync (both ways)
 `python tools/avatar_sync.py reels/<name>` compares the avatar's sound with `voice_final.wav` and writes
-`audio/avatar_offset.json`; build.py uses it so the lips stay in sync. It warns when:
-- the match is weak (the avatar wasn't made from voice_final.wav: re-make it),
-- the lengths differ (a short avatar freezes on its last frame),
-- the video isn't 9:16 (it gets cropped).
-The avatar's own sound is never used: the reel plays the soundtrack (his voice + music).
-
-## Frame it
-Set `FACE_Y` in shots.py to where his face sits in the avatar video (0 = top, 1 = bottom; usually 0.25-0.4).
-After the storyboard, check the face is whole and well placed in `split` (bottom half) and `pip` (the round
-bubble); nudge `FACE_Y` by 0.03-0.05 and rebuild if not.
+`audio/avatar_offset.json`, which build.py uses. It warns when the match is weak (made from another file: re-make it),
+the lengths differ (a short avatar freezes on its last frame), or the video isn't 9:16. The coded avatar should
+always show +0.00 s, match 1.00. The avatar's own sound is never used: the reel plays the soundtrack.
 
 ## Instagram's AI label
-Since December 2026 Instagram limits recommendations of realistic AI content that isn't labeled, and stops
-recommending profiles that keep posting it unlabeled. The label itself doesn't reduce reach. When he posts a reel
-with his avatar, remind him to turn on the AI label in the post settings. Never post for him.
+Since December 2026 Instagram limits recommendations of realistic AI content that isn't labeled. Clearly stylized
+work like the coded cartoon presenter is exempt. With a realistic HeyGen or Hedra avatar, remind him to turn on the
+AI label when he posts (the label itself doesn't reduce reach). Never post for him.

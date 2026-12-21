@@ -2,7 +2,7 @@
 # The pause-shortening idea and the timestamp remapping come from ytb-edit-kit's tools/tighten.py by Mo (MIT);
 # filler cutting, voiced-gap checks and plain-gain loudness are new here.
 #
-# usage: python tools/clean_cut.py reels/<name> [--keep 0.25] [--maxgap 0.35] [--aggressive] [--repeats]
+# usage: python tools/clean_cut.py reels/<name> [--keep 0.2] [--maxgap 0.3] [--speed 1.3] [--aggressive] [--repeats]
 #   reads  audio/voice.wav + audio/words.json (from transcribe.py)
 #   writes audio/voice_final.wav  (the voice to upload to the avatar tool and to mix)
 #          audio/words_final.json (word timings on the new, shorter audio)
@@ -11,15 +11,20 @@
 # --repeats    also cuts a doubled word ("the the", "I I"), keeping the second one
 # --cut 12.4-14.1 --cut 30-31.2   also cuts these spans (seconds in voice.wav): a fumbled first take, a cough
 #
-# The voice itself is untouched: no pitch, speed, EQ or compression. Only cuts (with 10 ms fades so there are no
-# clicks) and one plain volume change to about -16 LUFS. The music mix brings the whole reel to -14 LUFS later.
+# --speed 1.3 (default, approved Dec 21) plays the voice 1.3x faster with FFmpeg's pitch-preserving atempo, so the
+#            reel's pace suits Instagram; word times are divided by the same factor. --speed 1 keeps the real pace.
+#
+# The voice's pitch and tone are untouched: no pitch shift, EQ, compression or AI enhancement. Only cuts (with 10 ms
+# fades so there are no clicks), the pitch-preserving pace above and one plain volume change to about -16 LUFS.
+# The dead air before the first word is cut, so the hook starts on frame one. The music mix brings the reel to -14 LUFS.
 import argparse, json, pathlib, re, subprocess, sys
 import numpy as np
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from audio_common import decode, duration, ffmpeg_script, frames_db, gain_to, load_words
 
 ap = argparse.ArgumentParser()
-ap.add_argument("reel"); ap.add_argument("--keep", type=float, default=0.25); ap.add_argument("--maxgap", type=float, default=0.35)
+ap.add_argument("reel"); ap.add_argument("--keep", type=float, default=0.2); ap.add_argument("--maxgap", type=float, default=0.3)
+ap.add_argument("--speed", type=float, default=1.3)
 ap.add_argument("--aggressive", action="store_true"); ap.add_argument("--repeats", action="store_true")
 ap.add_argument("--target", type=float, default=-16.0); ap.add_argument("--cut", action="append", default=[])
 a = ap.parse_args()
@@ -86,7 +91,7 @@ d = np.diff(np.concatenate([[0], gap.astype(int), [0]])); RS, RE = np.where(d ==
 for s_, e_ in zip(RS, RE):
     has_f = filler[s_:e_].any(); long_ = (e_ - s_) * HOP >= a.maxgap
     if s_ == 0 or e_ >= nf:          # lead-in and tail: keep a short breath of room
-        if s_ == 0: cut[0:max(0, e_ - 5)] = True
+        if s_ == 0: cut[0:max(0, e_ - 1)] = True     # no dead air before the first word
         else: cut[min(nf, s_ + 25):nf] = True
         continue
     if not (has_f or long_): continue
@@ -126,10 +131,16 @@ fl.append("".join(f"[p{k}]" for k in range(len(keep))) + f"concat=n={len(keep)}:
 (A / "clean_cut_filter.txt").write_text(";\n".join(fl), encoding="utf8")
 tmp = A / "voice_cut_tmp.wav"
 ffmpeg_script(["-i", str(src)], A / "clean_cut_filter.txt", ["-map", "[o]", "-ac", "1", "-ar", "48000", str(tmp)])
+if not 0.5 <= a.speed <= 2.0: raise SystemExit("--speed must be between 0.5 and 2.0")
+if a.speed != 1:   # pitch-preserving pace change, before loudness so the gain is measured on the final audio
+    sped = A / "voice_speed_tmp.wav"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(tmp), "-af", f"atempo={a.speed:.3f}", "-ar", "48000", str(sped)], check=True)
+    tmp.unlink(); tmp = sped
 g, m = gain_to(tmp, a.target)
 subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(tmp), "-af", f"volume={g:.2f}dB", "-ar", "48000",
                 str(A / "voice_final.wav")], check=True)
 tmp.unlink()
+sp = lambda v: round(v / a.speed, 3)
 
 out = []
 for seg in data:
@@ -138,11 +149,11 @@ for seg in data:
         if norm(w["w"]) in FILLERS: continue
         c = cut[f(w["s"]):f(w["e"]) + 1]
         if len(c) and c.mean() > .6: continue          # word was cut (--aggressive/--repeats)
-        ws.append({"w": w["w"], "s": remap(w["s"]), "e": remap(w["e"])})
+        ws.append({"w": w["w"], "s": sp(remap(w["s"])), "e": sp(remap(w["e"]))})
     if ws: out.append({"start": ws[0]["s"], "end": ws[-1]["e"], "text": " ".join(w["w"] for w in ws), "words": ws})
 (A / "words_final.json").write_text(json.dumps(out, indent=1), encoding="utf8")
 (A / "cuts.json").write_text(json.dumps({"kept": keep, "map": mp}, indent=1), encoding="utf8")
-lines = [f"{src.name}: {dur:.1f}s -> voice_final.wav: {t:.1f}s",
+lines = [f"{src.name}: {dur:.1f}s -> voice_final.wav: {t / a.speed:.1f}s" + (f" (at {a.speed:g}x pace, pitch kept)" if a.speed != 1 else ""),
          f"{sum('cut filler' in r for r in report)} fillers cut, {len(a.cut)} spans cut, {shrunk} long pauses shortened to {a.keep:.2f}s, volume {g:+.1f} dB (was {m['input_i']:.1f} LUFS)",
          "", "CUTS"] + report + ["", "CHECK BY EAR"] + (flags or ["nothing flagged"])
 (A / "cut_report.txt").write_text("\n".join(lines) + "\n", encoding="utf8")

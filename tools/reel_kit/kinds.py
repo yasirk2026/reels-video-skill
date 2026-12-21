@@ -116,10 +116,13 @@ CSS = r"""
 .popc img, .popc video { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 16px; }
 .popcap { position: absolute; left: 0; right: 0; text-align: center; font: var(--wt) 44px var(--ft); color: #fff; text-shadow: 0 4px 20px rgba(0,0,0,.6); }
 /* call to action */
-.cta { position: absolute; left: 0; right: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 28px; text-align: center; }
+.cta { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; text-align: center; }
 .cta h2 { font: var(--wt) 64px/1.1 var(--ft); color: #fff; text-shadow: 0 6px 26px rgba(0,0,0,.6); max-width: 920px; }
 .cta .btn { background: var(--ac); color: #fff; border-radius: 60px; padding: 26px 56px; font: var(--wt) 54px var(--ft); box-shadow: 0 20px 50px rgba(0,0,0,.4); }
 .cta small { font: 600 34px var(--fb); color: #fff; text-shadow: 0 4px 18px rgba(0,0,0,.6); }
+/* on the cream card (split, pip, full) the CTA text is dark, not white (fixed Dec 21, reel ai-answers-honest-pages) */
+.cta.card h2 { color: #4A0F14; color: var(--ink); text-shadow: none; }
+.cta.card small { color: #6B1E24; color: var(--ac); text-shadow: none; }
 """
 
 ICON_OK, ICON_NO = "&#10003;", "&#10005;"
@@ -369,7 +372,7 @@ def k_cta(s, c):
     sub = ""
     if s.get("sub"):
         sid = c.id("s"); sub = f'<small id="{sid}">{c.esc(s["sub"])}</small>'; c.js.append(f'hide("{sid}");rise("{sid}",{ba + .25:.3f});')
-    return (f'<div class="cta"><h2 id="{h}">{c.esc(s.get("line", "Free SEO + AI search audit"))}</h2>'
+    return (f'<div class="cta{"" if c.over else " card"}"><h2 id="{h}">{c.esc(s.get("line", "Free SEO + AI search audit"))}</h2>'
             f'<div class="btn" id="{b}">{c.esc(s.get("button", "Link in bio"))}</div>{sub}</div>')
 
 

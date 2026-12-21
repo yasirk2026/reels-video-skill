@@ -6,7 +6,10 @@ Read this file first. Antigravity and Codex read skills from `.agents/skills/`, 
 
 ## Always
 - Read `brand/design.md` and `brand/about_me.md` before any script, visual or edit.
-- His voice is never pitch-shifted, sped up or "enhanced". Only noise reduction, cut fillers, plain volume.
+- His voice is never pitch-shifted, EQ'd, compressed or AI-"enhanced". Only noise reduction, cut fillers, plain volume
+  and the approved pitch-preserving 1.3x pace (clean_cut.py does it before the avatar and music).
+- Numbers on screen are never invented. Generic editorial website mockups (`tools/make_mockups.py`) are fine for
+  educational reels; analytics, Search Console numbers and results are always his real ones.
 - On-screen words are his exact script words. Numbers on screen are real (his screenshots, exports, named sources).
 - Never guess: ask with options, best guess first.
 - Never post, upload, sign up or pay for anything for him. Ask before installing anything.
@@ -17,18 +20,22 @@ Read this file first. Antigravity and Codex read skills from `.agents/skills/`, 
 |---|---|
 | Write or fix a reel script in his voice | `reels-script` |
 | Clean the voice, cut "um"/"uh", add background music | `reels-audio` |
-| Make or fix the avatar video (his voice, lip-synced) | `reels-avatar` |
+| Make or fix the avatar video: the free coded 3D presenter (default) or HeyGen/Hedra | `reels-avatar` |
 | Edit the reel: shots, captions, render, checks | `reels-edit` |
 | Change colours, fonts, captions, music level, rules | `reels-brand` |
 
 ## Flow for one reel
-`python tools/new_reel.py reels/<name>` -> script (`reels-script`) -> he records -> `reels-audio` steps 1-3 ->
-avatar from `audio/voice_final.wav` (`reels-avatar`) -> music (`reels-audio` step 4) -> `reels-edit`.
+`python tools/new_reel.py reels/<name>` -> script (`reels-script`) -> he records (check the order of multi-part
+files against the script) -> `reels-audio` steps 1-3 (fillers cut, no dead air, 1.3x pace) -> spellcheck
+`audio/words_final.json` -> avatar from `audio/voice_final.wav` (`python tools/make_3d_avatar.py reels/<name>`, see
+`reels-avatar`) -> music (`reels-audio` step 4) -> mockups if needed (`python tools/make_mockups.py reels/<name>`) ->
+`reels-edit`.
 
 ## Folders
 ```
 brand/        design.json, design.md, about_me.md
-tools/        denoise, transcribe, clean_cut, avatar_sync, mix_music, new_reel; reel_kit/ (the engine)
+tools/        denoise, transcribe, clean_cut, make_3d_avatar, avatar_sync, mix_music, make_mockups, new_reel;
+              reel_kit/ (the engine)
 reels/        one folder per reel (stays on your computer, ignored by git)
 music/        your licensed background tracks      sfx/  your own optional sound effects
 examples/     a full example shot plan

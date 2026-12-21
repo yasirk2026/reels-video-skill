@@ -1,5 +1,6 @@
 # Shared audio helpers for the reel tools. Needs FFmpeg on PATH and numpy.
-# Rule for every tool here: the voice's pitch, speed and tone are never changed. Only cuts and plain volume (gain).
+# Rule for every tool here: the voice's pitch and tone are never changed. Only cuts, plain volume (gain) and the
+# approved pitch-preserving 1.3x pace in clean_cut.py.
 import json, pathlib, re, subprocess
 import numpy as np
 

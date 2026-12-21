@@ -27,6 +27,9 @@ copy another creator's look.
 | `max_hold` | Longest a face or words shot may hold before build.py warns (seconds) |
 | `music_under_db` | His preferred music level under the voice, passed to mix_music.py as `--under` |
 
+The coded avatar's look and motion (hair, glasses, beard, shirt colours, spotlight background, eye contact, pointing)
+live in `tools/make_3d_avatar.py`; the rules are in `reels-avatar` and `brand/design.md`. Change them there together.
+
 ## Checks
 - Text on the background needs a contrast of at least 4.5:1; say the number when you suggest a colour.
 - Captions must stay readable on top of the avatar: light text with a dark outline, or a solid pill.

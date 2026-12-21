@@ -13,7 +13,7 @@ Built on [ytb-edit-kit](https://github.com/Mohcen56/ytb-edit-kit) by Mo (MIT), s
 | 1. Script | A 30-60 s script in your talking voice, with `[SHOW: ...]` cues for proof screens | `reels-script` |
 | 2. Record | You record on your phone; it goes in `reels/<name>/audio/voice_raw.m4a` | |
 | 3. Clean | Noise down, "um"/"uh" and fumbled takes cut, long pauses shortened, plain volume | `reels-audio` |
-| 4. Avatar | Upload the cleaned voice to your avatar tool, save the 9:16 video, check the lip sync | `reels-avatar` |
+| 4. Avatar | The free coded 3D presenter, lip-synced to your cleaned voice (or HeyGen/Hedra), sync checked | `reels-avatar` |
 | 5. Music | A licensed calm track about 20 dB under your voice, louder in pauses | `reels-audio` |
 | 6. Edit | Shot plan, storyboard first, render with HyperFrames, the agent checks its own render | `reels-edit` |
 
@@ -35,7 +35,7 @@ pop-up proof cards · the free-audit ending. All in your colours. Details: [tool
 A full example plan: [examples/general-hook/shots.py](examples/general-hook/shots.py).
 
 ## Rules it follows
-- Your voice is never pitch-shifted, sped up or "enhanced".
+- Your voice is never pitch-shifted or "enhanced"; the only pace change is a pitch-preserving 1.3x.
 - Your words on screen, real numbers only.
 - Your avatar on screen most of the time, so it feels like you talking, not a slideshow.
 - Only media you have the rights to. Turn on Instagram's AI label when you post an avatar reel.
