@@ -1,0 +1,10 @@
+reels/*/
+!reels/.gitkeep
+music/*
+!music/README.md
+sfx/*
+!sfx/README.md
+__pycache__/
+*.pyc
+node_modules/
+.DS_Store
