@@ -18,11 +18,17 @@ It reads `audio/voice_final.wav` for the lips and the shot cue times in `audio/w
 poses, and muxes `voice_final.wav` into the video so `avatar_sync.py` locks at +0.00 s (match 1.00).
 
 **Look (matched to his headshot). Keep all of these when changing the drawing:**
-- 3D directional shading on a gently tapered head and jaw, neck and shoulders.
-- Textured, swept-forward dark hair: layered fringe, tapered sides. Never a flat rounded dome.
+- Proportions: one `HEAD_SCALE` constant (1.14) sizes the whole head group; shoulders about 2x head width.
+- 3D directional shading on a gently tapered head and jaw, a short tapered neck with a soft under-jaw shadow.
+- Hair: one solid swept-forward shape (low crown, short tapered sides, pointed fringe locks) with thin curved
+  highlight strands and a soft forehead shadow. Never round "cloud" blobs or a flat dome.
+- Short tapered sideburns behind visible ears (never tall bars that look like headphones).
 - Sleek dark rectangular glasses with a subtle lens sheen.
-- A soft, short contoured beard: a feathered (Gaussian-blurred) jaw mask. Never a blocky half circle.
-- Crisp cream collared button-down shirt under a deep maroon overshirt (#4A0F14 / #26070A).
+- A soft, short contoured beard in the hair's dark brown, feathered along the jaw, with a skin gap under the
+  mustache. Never a grey patch or a blocky half circle.
+- Crisp cream collared button-down shirt under a hip-length maroon jacket (#4A0F14 / #26070A) with real shoulders
+  and a rounded hem. Arms are tapered sleeves attached at the shoulders with a soft blurred inner shadow and cream
+  cuffs; a resting arm sits behind the body, a pointing arm in front. Never arms floating beside the body.
 - Background: a warm cream-to-sand studio spotlight with a soft edge vignette. No circle or ring behind the head.
 
 **Motion and eye contact:**

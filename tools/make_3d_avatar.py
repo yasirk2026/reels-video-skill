@@ -6,10 +6,13 @@ Usage:
     python tools/make_3d_avatar.py reels/<name>
 
 Look & motion:
+- Scaled head group (HEAD_SCALE = 1.14) so shoulders (~700px) stay ~2x head width (~360px)
 - Solid swept-forward dark hair silhouette with curved highlight strands & forehead shadow
 - Short tapered sideburns tucked behind visible ears, warm dark-brown contoured beard
-- Rounded-trapezoid 3D-shaded torso with real shoulders, connected tapered sleeves & cream cuffs
-- Tapered neck with soft under-jaw shadow into a cream collared shirt under a maroon jacket
+- Hip-length 3D-shaded maroon jacket (~650px below shoulders) with gently rounded hem,
+  slight open front showing the cream shirt below the last button, framed from the hips up
+- Shoulder-anchored tapered sleeves with soft Gaussian-blurred inner shadows & cream cuffs
+- Tapered neck with soft under-jaw shadow into a cream collared shirt
 - Clean warm studio spotlight gradient (no circle behind the head)
 - Dead-center confident eye contact on talk shots; smooth head turns + upward gaze
   with alternating index-finger point or open-palm presenting hand on split proof shots
@@ -29,6 +32,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 W, H = 1080, 1920
 FPS = 30
+HEAD_SCALE = 1.14  # Scales entire head group (+14%) while keeping shoulders ~2x head width
 
 # Brand palette
 BG_TOP = (247, 239, 231)
@@ -46,7 +50,7 @@ SKIN_SH = (160, 110, 82)
 SKIN_LINE = (132, 86, 62)
 HAIR = (26, 18, 16)
 HAIR_HI = (78, 56, 48)
-BEARD_COL = (36, 23, 18)  # warm dark-brown family matching HAIR (not grey)
+BEARD_COL = (36, 23, 18)
 WHITE = (255, 252, 248)
 TONGUE = (182, 76, 80)
 MOUTH_IN = (54, 14, 18)
@@ -123,7 +127,9 @@ def make_stage_background():
     return Image.fromarray(arr.astype(np.uint8), mode="RGB")
 
 
-def make_shaded_head(w: int = 316, h: int = 398):
+def make_shaded_head(scale: float = HEAD_SCALE):
+    w = int(round(316 * scale))
+    h = int(round(398 * scale))
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
     nx = (xx / w - 0.5) * 2.0
     ny = (yy / h - 0.5) * 2.0
@@ -143,83 +149,29 @@ def make_shaded_head(w: int = 316, h: int = 398):
     return Image.fromarray(rgb, mode="RGBA"), (alpha > 10).astype(np.uint8)
 
 
-def make_beard_mask(head_mask: np.ndarray, w: int = 316, h: int = 398):
-    """Warm dark-brown beard/stubble starting softly at the sideburns, following the jaw,
-    with a clear skin gap between the mustache and the mouth.
+def make_beard_mask(head_mask: np.ndarray, scale: float = HEAD_SCALE):
+    """Warm dark-brown beard/stubble starting softly at sideburns, following the jaw,
+    with a clear skin gap between mustache and mouth.
     """
+    h, w = head_mask.shape
     mask = Image.new("L", (w, h), 0)
     md = ImageDraw.Draw(mask)
-    cx, cy = w / 2, h / 2
+    cx, cy = w / 2.0, h / 2.0
+    s = scale
 
-    # Jawline stubble running from sideburn level (cy+10) down around the chin
-    md.chord([cx - 146, cy - 8, cx + 146, cy + 196], start=0, end=180, fill=145)
-    # Slightly denser chin/lower jaw
-    md.chord([cx - 134, cy + 48, cx + 134, cy + 196], start=0, end=180, fill=175)
+    md.chord([cx - 146 * s, cy - 8 * s, cx + 146 * s, cy + 196 * s], start=0, end=180, fill=145)
+    md.chord([cx - 134 * s, cy + 48 * s, cx + 134 * s, cy + 196 * s], start=0, end=180, fill=175)
+    md.ellipse([cx - 108 * s, cy + 4 * s, cx + 108 * s, cy + 142 * s], fill=0)
+    md.ellipse([cx - 56 * s, cy + 84 * s, cx + 56 * s, cy + 142 * s], fill=0)
+    md.rounded_rectangle([cx - 46 * s, cy + 68 * s, cx + 46 * s, cy + 84 * s], radius=int(round(8 * s)), fill=165)
 
-    # Carve clean upper cheeks so beard tapers neatly along the jawline from sideburns
-    md.ellipse([cx - 108, cy + 4, cx + 108, cy + 142], fill=0)
-
-    # Clear skin pocket right around the mouth (ensures a crisp skin gap under mustache!)
-    md.ellipse([cx - 56, cy + 84, cx + 56, cy + 142], fill=0)
-
-    # Slim neat mustache sitting cleanly ABOVE the mouth with skin gap below it
-    md.rounded_rectangle([cx - 46, cy + 68, cx + 46, cy + 84], radius=8, fill=165)
-
-    # Soft feather blur for natural groomed stubble transition
-    mask = mask.filter(ImageFilter.GaussianBlur(radius=7))
-
-    # Clip strictly inside the head silhouette so beard never pokes outside the jaw
-    m_np = np.array(mask, dtype=np.float32) * (head_mask.astype(np.float32))
+    mask = mask.filter(ImageFilter.GaussianBlur(radius=7 * s))
+    m_np = np.array(mask, dtype=np.float32) * head_mask.astype(np.float32)
     rgb = np.zeros((h, w, 4), dtype=np.uint8)
     rgb[:, :, 0] = BEARD_COL[0]
     rgb[:, :, 1] = BEARD_COL[1]
     rgb[:, :, 2] = BEARD_COL[2]
     rgb[:, :, 3] = np.clip(m_np, 0, 255).astype(np.uint8)
-    return Image.fromarray(rgb, mode="RGBA")
-
-
-def make_shaded_torso(w: int = 720, h: int = 1160):
-    """Rounded-trapezoid torso with real shoulders (~640px wide at shoulders,
-    slightly narrower at waist, running off the bottom of the frame) and 3D shading.
-    """
-    mask = Image.new("L", (w, h), 0)
-    md = ImageDraw.Draw(mask)
-    cx = w / 2
-
-    # Rounded trapezius + broad shoulders (640px wide) tapering gently to waist (~540px)
-    shoulder_half = 320
-    waist_half = 272
-    poly = [
-        (cx - 115, 22),          # left neck base
-        (cx + 115, 22),          # right neck base
-        (cx + 258, 66),          # right trapezius slope
-        (cx + shoulder_half, 138),  # right shoulder outer corner
-        (cx + waist_half, h - 1),   # right waist off bottom
-        (cx - waist_half, h - 1),   # left waist off bottom
-        (cx - shoulder_half, 138),  # left shoulder outer corner
-        (cx - 258, 66),          # left trapezius slope
-    ]
-    md.polygon(poly, fill=255)
-    # Round the shoulder corners smoothly
-    md.ellipse([cx - shoulder_half, 62, cx - shoulder_half + 150, 212], fill=255)
-    md.ellipse([cx + shoulder_half - 150, 62, cx + shoulder_half, 212], fill=255)
-    mask = mask.filter(ImageFilter.GaussianBlur(radius=2.5))
-
-    # 3D cylindrical + directional lighting across the shoulders & chest
-    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-    nx = (xx - cx) / 340.0
-    ny = (yy - 240.0) / 820.0
-    nz = np.sqrt(np.clip(1.0 - np.clip(nx * nx * 0.72 + ny * ny * 0.25, 0.0, 0.98), 0.02, 1.0))
-    lx, ly, lz = -0.35, -0.45, 0.82
-    ll = math.sqrt(lx * lx + ly * ly + lz * lz)
-    ndotl = np.clip((nx * lx + ny * ly + nz * lz) / ll, 0.0, 1.0)
-    spec = (ndotl ** 4) * 0.42
-
-    rgb = np.zeros((h, w, 4), dtype=np.uint8)
-    for c in range(3):
-        val = MAROON_DARK[c] * (1.0 - ndotl) + MAROON[c] * ndotl + (MAROON_LIGHT[c] - MAROON[c]) * spec
-        rgb[:, :, c] = np.clip(val, 0, 255).astype(np.uint8)
-    rgb[:, :, 3] = np.array(mask, dtype=np.uint8)
     return Image.fromarray(rgb, mode="RGBA")
 
 
@@ -234,91 +186,121 @@ def _quad_bezier(p0, p1, p2, steps: int = 16):
     return pts
 
 
-def make_fringe_shadow():
-    """Precomputed soft forehead shadow sprite under the swept fringe (fast per-frame paste)."""
-    sw, sh = 300, 72
+def make_shaded_torso(w: int = 760, h: int = 760):
+    """Hip-length 3D-shaded maroon jacket (~650px below the shoulders, ~700px wide at shoulders
+    so shoulders stay ~2x head width) with a gently rounded hem and slight open front showing
+    the cream shirt below the last button.
+    """
+    mask = Image.new("L", (w, h), 0)
+    md = ImageDraw.Draw(mask)
+    cx = w / 2.0
+
+    # Shoulders at y ~ 95, hem ending at y ~ 745 (~650 px below shoulders)
+    shoulder_half = 350.0  # 700 px wide (~2x 360px head width)
+    hip_half = 294.0
+    hem_y = 742.0
+    open_y = 716.0  # slight open front notch at bottom center
+
+    # Build smooth rounded-hem silhouette with open front notch
+    hem_right = _quad_bezier((cx + hip_half, hem_y - 46), (cx + hip_half - 10, hem_y), (cx + hip_half - 78, hem_y), 10)
+    hem_right_in = _quad_bezier((cx + hip_half - 78, hem_y), (cx + 110, hem_y), (cx + 70, open_y), 10)
+    hem_left_out = _quad_bezier((cx - 70, open_y), (cx - 110, hem_y), (cx - hip_half + 78, hem_y), 10)
+    hem_left = _quad_bezier((cx - hip_half + 78, hem_y), (cx - hip_half + 10, hem_y), (cx - hip_half, hem_y - 46), 10)
+
+    poly = [
+        (cx - 122, 22),
+        (cx + 122, 22),
+        (cx + 282, 66),
+        (cx + shoulder_half, 144),
+    ] + hem_right + hem_right_in[1:] + [(cx + 64, 595), (cx - 64, 595)] + hem_left_out + hem_left[1:] + [
+        (cx - shoulder_half, 144),
+        (cx - 282, 66),
+    ]
+    md.polygon(poly, fill=255)
+    # Round the shoulder corners smoothly
+    md.ellipse([cx - shoulder_half, 64, cx - shoulder_half + 158, 222], fill=255)
+    md.ellipse([cx + shoulder_half - 158, 64, cx + shoulder_half, 222], fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(radius=2.5))
+
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    nx = (xx - cx) / 360.0
+    ny = (yy - 260.0) / 520.0
+    nz = np.sqrt(np.clip(1.0 - np.clip(nx * nx * 0.70 + ny * ny * 0.28, 0.0, 0.98), 0.02, 1.0))
+    lx, ly, lz = -0.35, -0.45, 0.82
+    ll = math.sqrt(lx * lx + ly * ly + lz * lz)
+    ndotl = np.clip((nx * lx + ny * ly + nz * lz) / ll, 0.0, 1.0)
+    spec = (ndotl ** 4) * 0.42
+
+    rgb = np.zeros((h, w, 4), dtype=np.uint8)
+    for c in range(3):
+        val = MAROON_DARK[c] * (1.0 - ndotl) + MAROON[c] * ndotl + (MAROON_LIGHT[c] - MAROON[c]) * spec
+        rgb[:, :, c] = np.clip(val, 0, 255).astype(np.uint8)
+    rgb[:, :, 3] = np.array(mask, dtype=np.uint8)
+    return Image.fromarray(rgb, mode="RGBA")
+
+
+def make_fringe_shadow(scale: float = HEAD_SCALE):
+    sw = int(round(300 * scale))
+    sh = int(round(72 * scale))
     layer = Image.new("RGBA", (sw, sh), (0, 0, 0, 0))
     sd = ImageDraw.Draw(layer)
+    s = scale
     sd.polygon([
-        (16, 42), (72, 60), (132, 62), (202, 56), (274, 46), (282, 18), (16, 18)
+        (16 * s, 42 * s), (72 * s, 60 * s), (132 * s, 62 * s),
+        (202 * s, 56 * s), (274 * s, 46 * s), (282 * s, 18 * s), (16 * s, 18 * s)
     ], fill=(88, 52, 38, 68))
-    return layer.filter(ImageFilter.GaussianBlur(radius=6))
+    return layer.filter(ImageFilter.GaussianBlur(radius=6 * s))
 
 
-def draw_hair(img: Image.Image, d: ImageDraw.ImageDraw, hx: float, hy: float, yaw: float, fringe_shadow: Image.Image):
-    """One solid, clean hair silhouette (low crown, tapered sides above ears, swept-forward
-    pointed fringe locks) + forehead shadow + 14 curved highlight strands. Zero cloud bumps.
-    """
-    ox = hx - yaw * 6.0
+def draw_hair(img: Image.Image, d: ImageDraw.ImageDraw, hx: float, hy: float, yaw: float,
+              fringe_shadow: Image.Image, scale: float = HEAD_SCALE):
+    s = scale
+    ox = hx - yaw * 6.0 * s
+    img.paste(fringe_shadow, (int(ox - 150 * s), int(hy - 162 * s)), fringe_shadow)
 
-    # Soft forehead shadow right under the swept fringe (precomputed sprite)
-    img.paste(fringe_shadow, (int(ox - 150), int(hy - 162)), fringe_shadow)
+    crown_left = _quad_bezier((ox - 148 * s, hy - 58 * s), (ox - 166 * s, hy - 188 * s), (ox - 106 * s, hy - 216 * s), 12)
+    crown_top = _quad_bezier((ox - 106 * s, hy - 216 * s), (ox - 4 * s, hy - 232 * s), (ox + 108 * s, hy - 214 * s), 14)
+    crown_right = _quad_bezier((ox + 108 * s, hy - 214 * s), (ox + 166 * s, hy - 186 * s), (ox + 148 * s, hy - 58 * s), 12)
 
-    # Single unified hair outline polygon:
-    # Low, fairly flat crown -> smooth temple curves -> short tapered sides above ears ->
-    # swept-forward fringe with 4 soft pointed locks over the forehead.
-    crown_left = _quad_bezier((ox - 148, hy - 58), (ox - 166, hy - 188), (ox - 106, hy - 216), 12)
-    crown_top = _quad_bezier((ox - 106, hy - 216), (ox - 4, hy - 232), (ox + 108, hy - 214), 14)
-    crown_right = _quad_bezier((ox + 108, hy - 214), (ox + 166, hy - 186), (ox + 148, hy - 58), 12)
-
-    # Swept-forward fringe (right temple -> 4 soft pointed locks -> left temple)
     fringe = [
-        (ox + 140, hy - 36),   # short taper just above right ear
-        (ox + 128, hy - 86),
-        (ox + 114, hy - 128),
-        (ox + 84, hy - 116),   # lock 4 tip
-        (ox + 66, hy - 132),
-        (ox + 34, hy - 110),   # lock 3 tip (swept forward-right)
-        (ox + 8, hy - 130),
-        (ox - 26, hy - 108),   # lock 2 tip
-        (ox - 54, hy - 128),
-        (ox - 88, hy - 112),   # lock 1 tip
-        (ox - 118, hy - 126),
-        (ox - 130, hy - 84),
-        (ox - 140, hy - 36),   # short taper just above left ear
+        (ox + 140 * s, hy - 36 * s), (ox + 128 * s, hy - 86 * s), (ox + 114 * s, hy - 128 * s),
+        (ox + 84 * s, hy - 116 * s), (ox + 66 * s, hy - 132 * s), (ox + 34 * s, hy - 110 * s),
+        (ox + 8 * s, hy - 130 * s), (ox - 26 * s, hy - 108 * s), (ox - 54 * s, hy - 128 * s),
+        (ox - 88 * s, hy - 112 * s), (ox - 118 * s, hy - 126 * s), (ox - 130 * s, hy - 84 * s),
+        (ox - 140 * s, hy - 36 * s),
     ]
+    d.polygon(crown_left + crown_top[1:] + crown_right[1:] + fringe, fill=HAIR)
 
-    hair_poly = crown_left + crown_top[1:] + crown_right[1:] + fringe
-    d.polygon(hair_poly, fill=HAIR)
-
-    # 14 thin curved strands flowing forward and to the right for readable hair texture at 360px
     strands = [
-        ((-118, -196), (-42, -212), (44, -198)),
-        ((-92, -206), (-12, -218), (78, -202)),
-        ((-54, -212), (24, -218), (108, -192)),
-        ((-126, -178), (-56, -196), (22, -182)),
-        ((-104, -184), (-22, -198), (64, -180)),
-        ((-66, -190), (18, -196), (98, -174)),
-        ((-22, -194), (56, -192), (124, -162)),
-        ((-132, -158), (-74, -174), (-10, -156)),
-        ((-106, -164), (-34, -176), (42, -154)),
-        ((-60, -168), (18, -174), (88, -150)),
-        ((-12, -170), (58, -168), (122, -142)),
-        ((-124, -138), (-90, -148), (-54, -126)),
-        ((-78, -144), (-44, -150), (-14, -124)),
-        ((20, -148), (58, -148), (94, -126)),
+        ((-118, -196), (-42, -212), (44, -198)), ((-92, -206), (-12, -218), (78, -202)),
+        ((-54, -212), (24, -218), (108, -192)), ((-126, -178), (-56, -196), (22, -182)),
+        ((-104, -184), (-22, -198), (64, -180)), ((-66, -190), (18, -196), (98, -174)),
+        ((-22, -194), (56, -192), (124, -162)), ((-132, -158), (-74, -174), (-10, -156)),
+        ((-106, -164), (-34, -176), (42, -154)), ((-60, -168), (18, -174), (88, -150)),
+        ((-12, -170), (58, -168), (122, -142)), ((-124, -138), (-90, -148), (-54, -126)),
+        ((-78, -144), (-44, -150), (-14, -124)), ((20, -148), (58, -148), (94, -126)),
     ]
+    w_strand = max(3, int(round(4 * s)))
     for (p0, p1, p2) in strands:
-        pts = _quad_bezier((ox + p0[0], hy + p0[1]), (ox + p1[0], hy + p1[1]), (ox + p2[0], hy + p2[1]), 10)
-        d.line(pts, fill=HAIR_HI, width=4, joint="curve")
+        pts = _quad_bezier(
+            (ox + p0[0] * s, hy + p0[1] * s),
+            (ox + p1[0] * s, hy + p1[1] * s),
+            (ox + p2[0] * s, hy + p2[1] * s),
+            10,
+        )
+        d.line(pts, fill=HAIR_HI, width=w_strand, joint="curve")
 
 
-def draw_sideburns(d: ImageDraw.ImageDraw, hx: float, hy: float, yaw: float):
-    """Short, subtle tapered sideburns drawn BEHIND the ears so ears sit cleanly in front."""
-    ox = hx - yaw * 6.0
-    # Left sideburn (tapers neatly from temple into upper beard)
+def draw_sideburns(d: ImageDraw.ImageDraw, hx: float, hy: float, yaw: float, scale: float = HEAD_SCALE):
+    s = scale
+    ox = hx - yaw * 6.0 * s
     d.polygon([
-        (ox - 148, hy - 54),
-        (ox - 130, hy - 54),
-        (ox - 133, hy + 24),
-        (ox - 144, hy + 20),
+        (ox - 148 * s, hy - 54 * s), (ox - 130 * s, hy - 54 * s),
+        (ox - 133 * s, hy + 24 * s), (ox - 144 * s, hy + 20 * s),
     ], fill=BEARD_COL)
-    # Right sideburn
     d.polygon([
-        (ox + 130, hy - 54),
-        (ox + 148, hy - 54),
-        (ox + 144, hy + 20),
-        (ox + 133, hy + 24),
+        (ox + 130 * s, hy - 54 * s), (ox + 148 * s, hy - 54 * s),
+        (ox + 144 * s, hy + 20 * s), (ox + 133 * s, hy + 24 * s),
     ], fill=BEARD_COL)
 
 
@@ -331,59 +313,89 @@ def _draw_capsule(d: ImageDraw.ImageDraw, p0, p1, radius: float, fill, outline=N
     if outline:
         r_out = radius + outline_w
         poly_o = [
-            (x0 + nx * r_out, y0 + ny * r_out),
-            (x1 + nx * r_out, y1 + ny * r_out),
-            (x1 - nx * r_out, y1 - ny * r_out),
-            (x0 - nx * r_out, y0 - ny * r_out),
+            (x0 + nx * r_out, y0 + ny * r_out), (x1 + nx * r_out, y1 + ny * r_out),
+            (x1 - nx * r_out, y1 - ny * r_out), (x0 - nx * r_out, y0 - ny * r_out),
         ]
         d.polygon(poly_o, fill=outline)
         d.ellipse([x0 - r_out, y0 - r_out, x0 + r_out, y0 + r_out], fill=outline)
         d.ellipse([x1 - r_out, y1 - r_out, x1 + r_out, y1 + r_out], fill=outline)
     poly = [
-        (x0 + nx * radius, y0 + ny * radius),
-        (x1 + nx * radius, y1 + ny * radius),
-        (x1 - nx * radius, y1 - ny * radius),
-        (x0 - nx * radius, y0 - ny * radius),
+        (x0 + nx * radius, y0 + ny * radius), (x1 + nx * radius, y1 + ny * radius),
+        (x1 - nx * radius, y1 - ny * radius), (x0 - nx * radius, y0 - ny * radius),
     ]
     d.polygon(poly, fill=fill)
     d.ellipse([x0 - radius, y0 - radius, x0 + radius, y0 + radius], fill=fill)
     d.ellipse([x1 - radius, y1 - radius, x1 + radius, y1 + radius], fill=fill)
 
 
-def _draw_tapered_segment(d: ImageDraw.ImageDraw, p0, p1, r0: float, r1: float, fill, inner_dark, side: int):
-    """Draw a tapered jacket sleeve segment (wider at p0, narrower at p1) with darker inner edge."""
+def _draw_tapered_segment(img: Image.Image, d: ImageDraw.ImageDraw, p0, p1, r0: float, r1: float,
+                          fill, inner_dark, side: int):
+    """Draw a tapered jacket sleeve segment with a soft Gaussian-blurred inner shadow
+    (45% opacity, radius 7) composited strictly inside the sleeve silhouette.
+    """
     x0, y0 = p0
     x1, y1 = p1
     dx, dy = x1 - x0, y1 - y0
     L = max(1e-5, math.hypot(dx, dy))
     nx, ny = -dy / L, dx / L
+
+    # Base maroon tapered sleeve
     poly = [
-        (x0 + nx * r0, y0 + ny * r0),
-        (x1 + nx * r1, y1 + ny * r1),
-        (x1 - nx * r1, y1 - ny * r1),
-        (x0 - nx * r0, y0 - ny * r0),
+        (x0 + nx * r0, y0 + ny * r0), (x1 + nx * r1, y1 + ny * r1),
+        (x1 - nx * r1, y1 - ny * r1), (x0 - nx * r0, y0 - ny * r0),
     ]
     d.polygon(poly, fill=fill)
     d.ellipse([x0 - r0, y0 - r0, x0 + r0, y0 + r0], fill=fill)
     d.ellipse([x1 - r1, y1 - r1, x1 + r1, y1 + r1], fill=fill)
 
-    # Darker inner edge strip along the torso-facing side for 3D cylindrical sleeve depth
+    # Soft blurred inner shadow on a compact local bounding patch (fast per frame!)
+    pad = int(max(r0, r1) + 18)
+    bx0 = max(0, int(min(x0, x1) - pad))
+    by0 = max(0, int(min(y0, y1) - pad))
+    bx1 = min(W, int(max(x0, x1) + pad))
+    by1 = min(H, int(max(y0, y1) + pad))
+    pw, ph = bx1 - bx0, by1 - by0
+    if pw <= 4 or ph <= 4:
+        return
+
+    # Local sleeve alpha mask so blurred shadow stays cleanly inside the sleeve
+    lx0, ly0 = x0 - bx0, y0 - by0
+    lx1, ly1 = x1 - bx0, y1 - by0
+    smask = Image.new("L", (pw, ph), 0)
+    smd = ImageDraw.Draw(smask)
+    lpoly = [
+        (lx0 + nx * r0, ly0 + ny * r0), (lx1 + nx * r1, ly1 + ny * r1),
+        (lx1 - nx * r1, ly1 - ny * r1), (lx0 - nx * r0, ly0 - ny * r0),
+    ]
+    smd.polygon(lpoly, fill=255)
+    smd.ellipse([lx0 - r0, ly0 - r0, lx0 + r0, ly0 + r0], fill=255)
+    smd.ellipse([lx1 - r1, ly1 - r1, lx1 + r1, ly1 + r1], fill=255)
+
+    # Draw shadow strip at ~45% opacity (alpha=115) and Gaussian-blur (radius=7)
+    sh_layer = Image.new("RGBA", (pw, ph), (0, 0, 0, 0))
+    shd = ImageDraw.Draw(sh_layer)
     s_dir = -1.0 if (nx * side < 0) else 1.0
-    ix0, iy0 = x0 - nx * s_dir * r0 * 0.92, y0 - ny * s_dir * r0 * 0.92
-    ix1, iy1 = x1 - nx * s_dir * r1 * 0.92, y1 - ny * s_dir * r1 * 0.92
-    mx0, my0 = x0 - nx * s_dir * r0 * 0.28, y0 - ny * s_dir * r0 * 0.28
-    mx1, my1 = x1 - nx * s_dir * r1 * 0.28, y1 - ny * s_dir * r1 * 0.28
-    d.polygon([(ix0, iy0), (ix1, iy1), (mx1, my1), (mx0, my0)], fill=inner_dark)
+    ix0, iy0 = lx0 - nx * s_dir * r0 * 1.05, ly0 - ny * s_dir * r0 * 1.05
+    ix1, iy1 = lx1 - nx * s_dir * r1 * 1.05, ly1 - ny * s_dir * r1 * 1.05
+    mx0, my0 = lx0 - nx * s_dir * r0 * 0.18, ly0 - ny * s_dir * r0 * 0.18
+    mx1, my1 = lx1 - nx * s_dir * r1 * 0.18, ly1 - ny * s_dir * r1 * 0.18
+    shd.polygon([(ix0, iy0), (ix1, iy1), (mx1, my1), (mx0, my0)],
+                fill=(inner_dark[0], inner_dark[1], inner_dark[2], 115))
+    sh_layer = sh_layer.filter(ImageFilter.GaussianBlur(radius=7))
+
+    # Clip blurred shadow to sleeve silhouette and composite onto frame
+    _, _, _, sa = sh_layer.split()
+    clipped_a = Image.fromarray(
+        ((np.array(sa, dtype=np.uint16) * np.array(smask, dtype=np.uint16)) // 255).astype(np.uint8)
+    )
+    sh_layer.putalpha(clipped_a)
+    img.paste(sh_layer, (bx0, by0), sh_layer)
 
 
-def draw_arm_and_hand(d: ImageDraw.ImageDraw, sh, el, hand, side: int, raised: float, gesture: str):
-    """Draw a shoulder-anchored tapered sleeve + cream shirt cuff + sculpted hand."""
-    # Upper arm (wider at shoulder, overlapping inside torso shoulder corner)
-    _draw_tapered_segment(d, sh, el, r0=54, r1=44, fill=MAROON, inner_dark=MAROON_DARK, side=side)
-    # Forearm (tapers down to wrist)
-    _draw_tapered_segment(d, el, hand, r0=44, r1=33, fill=MAROON, inner_dark=MAROON_DARK, side=side)
+def draw_arm_and_hand(img: Image.Image, d: ImageDraw.ImageDraw, sh, el, hand, side: int, raised: float, gesture: str):
+    _draw_tapered_segment(img, d, sh, el, r0=54, r1=44, fill=MAROON, inner_dark=MAROON_DARK, side=side)
+    _draw_tapered_segment(img, d, el, hand, r0=44, r1=33, fill=MAROON, inner_dark=MAROON_DARK, side=side)
 
-    # Small cream shirt cuff right at the wrist before the hand
     dx, dy = hand[0] - el[0], hand[1] - el[1]
     L = max(1e-5, math.hypot(dx, dy))
     ux, uy = dx / L, dy / L
@@ -552,12 +564,15 @@ def main():
     windows = load_present_windows(reel, words_path, dur)
     bg = make_stage_background()
 
-    head_sprite, head_mask = make_shaded_head(316, 398)
-    beard_sprite = make_beard_mask(head_mask, 316, 398)
-    torso_sprite = make_shaded_torso(720, 1160)
-    fringe_shadow = make_fringe_shadow()
+    s = HEAD_SCALE
+    head_sprite, head_mask = make_shaded_head(s)
+    hw, hh = head_sprite.size
+    beard_sprite = make_beard_mask(head_mask, s)
+    torso_sprite = make_shaded_torso(760, 760)
+    tw, th = torso_sprite.size
+    fringe_shadow = make_fringe_shadow(s)
 
-    print(f"Rendering 3D stage presenter: {total} frames ({dur:.2f}s @ {FPS}fps, {len(windows)} shot poses) -> {out}")
+    print(f"Rendering 3D stage presenter: {total} frames ({dur:.2f}s @ {FPS}fps, {len(windows)} shot poses, HEAD_SCALE={s}) -> {out}")
     cmd = [
         "ffmpeg", "-y",
         "-f", "rawvideo", "-vcodec", "rawvideo", "-pix_fmt", "rgb24",
@@ -586,134 +601,138 @@ def main():
             img = bg.copy()
             d = ImageDraw.Draw(img)
             cx = W * 0.5 + sway_x
-            head_y = 602 + breath + nod
-            sh_y = 816 + breath * 0.55
+            head_y = 606 + breath + nod
+            sh_y = 852 + breath * 0.55
 
-            # Compute shoulder-anchored arm coordinates (shoulder joints INSIDE the torso corners)
-            l_sh = (cx - 266, sh_y + 126)
-            l_el = (cx - 356, sh_y + 392 - pl_cur * 145 + math.sin(t * 3.1) * 14 * (0.4 + amp))
+            # Shoulder-anchored arm coordinates (shoulder joints INSIDE the 700px-wide torso corners)
+            l_sh = (cx - 290, sh_y + 132)
+            l_el = (cx - 378, sh_y + 392 - pl_cur * 145 + math.sin(t * 3.1) * 14 * (0.4 + amp))
             l_hand = (
-                cx - 328 - pl_cur * 52 + math.sin(t * 2.4) * 18,
-                sh_y + 295 - pl_cur * 388 + math.cos(t * 3.3) * 14 * (0.35 + amp),
+                cx - 348 - pl_cur * 48 + math.sin(t * 2.4) * 18,
+                sh_y + 292 - pl_cur * 388 + math.cos(t * 3.3) * 14 * (0.35 + amp),
             )
-            r_sh = (cx + 266, sh_y + 126)
-            r_el = (cx + 356, sh_y + 392 - pr_cur * 145 + math.cos(t * 2.8) * 14 * (0.4 + amp))
+            r_sh = (cx + 290, sh_y + 132)
+            r_el = (cx + 378, sh_y + 392 - pr_cur * 145 + math.cos(t * 2.8) * 14 * (0.4 + amp))
             r_hand = (
-                cx + 328 + pr_cur * 52 + math.cos(t * 2.2) * 18,
-                sh_y + 295 - pr_cur * 388 + math.sin(t * 3.1) * 14 * (0.35 + amp),
+                cx + 348 + pr_cur * 48 + math.cos(t * 2.2) * 18,
+                sh_y + 292 - pr_cur * 388 + math.sin(t * 3.1) * 14 * (0.35 + amp),
             )
 
             # Resting arms drawn BEHIND the torso
             if pl_cur < 0.35:
-                draw_arm_and_hand(d, l_sh, l_el, l_hand, side=-1, raised=pl_cur, gesture=gest)
+                draw_arm_and_hand(img, d, l_sh, l_el, l_hand, side=-1, raised=pl_cur, gesture=gest)
             if pr_cur < 0.35:
-                draw_arm_and_hand(d, r_sh, r_el, r_hand, side=1, raised=pr_cur, gesture=gest)
+                draw_arm_and_hand(img, d, r_sh, r_el, r_hand, side=1, raised=pr_cur, gesture=gest)
 
-            # Rounded-trapezoid 3D torso with real shoulders (runs off bottom of frame)
-            img.paste(torso_sprite, (int(cx - 360), int(sh_y)), torso_sprite)
-
-            # Cream collared button-down shirt center
+            # Cream collared button-down shirt (ends cleanly just under the open jacket hem!)
+            shirt_bot = sh_y + 754
             d.polygon([
-                (cx - 104, sh_y + 20), (cx + 104, sh_y + 20),
-                (cx + 72, sh_y + 560), (cx - 72, sh_y + 560)
+                (cx - 112, sh_y + 22), (cx + 112, sh_y + 22),
+                (cx + 84, shirt_bot), (cx - 84, shirt_bot)
+            ], fill=SHIRT_BASE, outline=SHIRT_SH, width=2)
+
+            # Hip-length 3D-shaded maroon jacket over the shirt (slight open front at bottom hem)
+            img.paste(torso_sprite, (int(cx - tw / 2), int(sh_y)), torso_sprite)
+
+            # Shirt placket, collar flaps & buttons (above the open-front hem)
+            d.polygon([
+                (cx - 108, sh_y + 22), (cx + 108, sh_y + 22),
+                (cx + 76, sh_y + 610), (cx - 76, sh_y + 610)
             ], fill=SHIRT_BASE)
-            d.line([(cx, sh_y + 110), (cx, sh_y + 530)], fill=SHIRT_SH, width=4)
-            d.polygon([(cx - 100, sh_y + 24), (cx - 22, sh_y + 122), (cx - 72, sh_y + 146)], fill=WHITE, outline=SHIRT_SH, width=3)
-            d.polygon([(cx + 100, sh_y + 24), (cx + 22, sh_y + 122), (cx + 72, sh_y + 146)], fill=WHITE, outline=SHIRT_SH, width=3)
-            d.ellipse([cx - 6, sh_y + 205, cx + 6, sh_y + 217], fill=SHIRT_SH)
-            d.ellipse([cx - 6, sh_y + 285, cx + 6, sh_y + 297], fill=SHIRT_SH)
+            d.line([(cx, sh_y + 110), (cx, shirt_bot - 14)], fill=SHIRT_SH, width=4)
+            d.polygon([(cx - 104, sh_y + 24), (cx - 22, sh_y + 124), (cx - 74, sh_y + 148)], fill=WHITE, outline=SHIRT_SH, width=3)
+            d.polygon([(cx + 104, sh_y + 24), (cx + 22, sh_y + 124), (cx + 74, sh_y + 148)], fill=WHITE, outline=SHIRT_SH, width=3)
+            for by in (205, 295, 385, 475, 565):
+                d.ellipse([cx - 6, sh_y + by, cx + 6, sh_y + by + 12], fill=SHIRT_SH)
 
             # Shorter tapered neck into the collar + soft under-jaw shadow
-            neck_x = cx + yaw_cur * 8
-            neck_top = head_y + 148
+            neck_x = cx + yaw_cur * 8 * s
+            neck_top = head_y + 148 * s
             neck_bot = sh_y + 84
             d.polygon([
-                (neck_x - 54, neck_top),
-                (neck_x + 54, neck_top),
-                (neck_x + 76, neck_bot),
-                (neck_x - 76, neck_bot),
+                (neck_x - 58, neck_top), (neck_x + 58, neck_top),
+                (neck_x + 80, neck_bot), (neck_x - 80, neck_bot),
             ], fill=SKIN_SH)
             d.polygon([
-                (neck_x - 44, neck_top),
-                (neck_x + 36, neck_top),
-                (neck_x + 54, neck_bot - 10),
-                (neck_x - 56, neck_bot - 10),
+                (neck_x - 48, neck_top), (neck_x + 38, neck_top),
+                (neck_x + 58, neck_bot - 10), (neck_x - 58, neck_bot - 10),
             ], fill=SKIN_BASE)
-            # Soft curved cast shadow directly under the jaw
-            d.ellipse([neck_x - 64, head_y + 150, neck_x + 64, head_y + 216], fill=(138, 92, 68))
+            d.ellipse([neck_x - 70, head_y + 150 * s, neck_x + 70, head_y + 216 * s], fill=(138, 92, 68))
 
             # Subtle tapered sideburns drawn BEHIND ears so ears stay visible in front
-            hx = cx + yaw_cur * 18
+            hx = cx + yaw_cur * 18 * s
             hy = head_y
-            draw_sideburns(d, hx, hy, yaw_cur)
+            draw_sideburns(d, hx, hy, yaw_cur, s)
 
-            # Ears
-            le_x = hx - 154 + max(0, yaw_cur) * 24
-            re_x = hx + 154 + min(0, yaw_cur) * 24
-            d.ellipse([le_x - 24, hy - 14, le_x + 24, hy + 64], fill=SKIN_SH)
-            d.ellipse([le_x - 16, hy - 6, le_x + 16, hy + 52], fill=SKIN_BASE)
-            d.ellipse([re_x - 24, hy - 14, re_x + 24, hy + 64], fill=SKIN_SH)
-            d.ellipse([re_x - 16, hy - 6, re_x + 16, hy + 52], fill=SKIN_BASE)
+            # Ears (scaled by HEAD_SCALE)
+            le_x = hx - 154 * s + max(0, yaw_cur) * 24 * s
+            re_x = hx + 154 * s + min(0, yaw_cur) * 24 * s
+            d.ellipse([le_x - 24 * s, hy - 14 * s, le_x + 24 * s, hy + 64 * s], fill=SKIN_SH)
+            d.ellipse([le_x - 16 * s, hy - 6 * s, le_x + 16 * s, hy + 52 * s], fill=SKIN_BASE)
+            d.ellipse([re_x - 24 * s, hy - 14 * s, re_x + 24 * s, hy + 64 * s], fill=SKIN_SH)
+            d.ellipse([re_x - 16 * s, hy - 6 * s, re_x + 16 * s, hy + 52 * s], fill=SKIN_BASE)
 
             # 3D shaded head + warm dark-brown contoured beard
-            img.paste(head_sprite, (int(hx - 158), int(hy - 199)), head_sprite)
-            fx = hx + yaw_cur * 42.0
-            bx = int(hx - 158 + yaw_cur * 26.0)
-            img.paste(beard_sprite, (bx, int(hy - 199)), beard_sprite)
+            img.paste(head_sprite, (int(hx - hw / 2), int(hy - hh / 2)), head_sprite)
+            fx = hx + yaw_cur * 42.0 * s
+            bx = int(hx - hw / 2 + yaw_cur * 26.0 * s)
+            img.paste(beard_sprite, (bx, int(hy - hh / 2)), beard_sprite)
 
             # Solid swept-forward hair with curved strands & forehead shadow
-            draw_hair(img, d, hx, hy, yaw_cur, fringe_shadow)
+            draw_hair(img, d, hx, hy, yaw_cur, fringe_shadow, s)
 
             # Eyebrows
-            bl = amp * 12.0
-            d.line([fx - 104, hy - 58 - bl, fx - 30, hy - 66 - bl * 1.1], fill=HAIR, width=13)
-            d.line([fx + 30, hy - 66 - bl * 1.1, fx + 104, hy - 58 - bl], fill=HAIR, width=13)
+            bl = amp * 12.0 * s
+            bw = max(10, int(round(13 * s)))
+            d.line([fx - 104 * s, hy - 58 * s - bl, fx - 30 * s, hy - 66 * s - bl * 1.1], fill=HAIR, width=bw)
+            d.line([fx + 30 * s, hy - 66 * s - bl * 1.1, fx + 104 * s, hy - 58 * s - bl], fill=HAIR, width=bw)
 
             # Eyes: dead-center on talk shots, gaze up on split proof shots
             blink = 3.16 < (t % 3.5) < 3.29
             if blink:
-                d.line([fx - 92, hy - 18, fx - 38, hy - 18], fill=HAIR, width=7)
-                d.line([fx + 38, hy - 18, fx + 92, hy - 18], fill=HAIR, width=7)
+                d.line([fx - 92 * s, hy - 18 * s, fx - 38 * s, hy - 18 * s], fill=HAIR, width=int(round(7 * s)))
+                d.line([fx + 38 * s, hy - 18 * s, fx + 92 * s, hy - 18 * s], fill=HAIR, width=int(round(7 * s)))
             else:
-                gaze_x = yaw_cur * 10.0
-                gaze_y = -6.0 * max(pl_cur, pr_cur)
-                for ex in (fx - 64, fx + 64):
-                    d.ellipse([ex - 25, hy - 40, ex + 25, hy + 4], fill=WHITE)
-                    d.ellipse([ex - 13 + gaze_x, hy - 30 + gaze_y, ex + 13 + gaze_x, hy - 4 + gaze_y], fill=(28, 18, 16))
-                    d.ellipse([ex - 5 + gaze_x, hy - 26 + gaze_y, ex + 3 + gaze_x, hy - 18 + gaze_y], fill=WHITE)
+                gaze_x = yaw_cur * 10.0 * s
+                gaze_y = -6.0 * max(pl_cur, pr_cur) * s
+                for ex in (fx - 64 * s, fx + 64 * s):
+                    d.ellipse([ex - 25 * s, hy - 40 * s, ex + 25 * s, hy + 4 * s], fill=WHITE)
+                    d.ellipse([ex - 13 * s + gaze_x, hy - 30 * s + gaze_y, ex + 13 * s + gaze_x, hy - 4 * s + gaze_y], fill=(28, 18, 16))
+                    d.ellipse([ex - 5 * s + gaze_x, hy - 26 * s + gaze_y, ex + 3 * s + gaze_x, hy - 18 * s + gaze_y], fill=WHITE)
 
             # Sleek modern dark rectangular glasses
             gl_col = (28, 16, 18)
-            d.rounded_rectangle([fx - 114, hy - 50, fx - 14, hy + 16], radius=16, outline=gl_col, width=8)
-            d.rounded_rectangle([fx + 14, hy - 50, fx + 114, hy + 16], radius=16, outline=gl_col, width=8)
-            d.line([fx - 14, hy - 20, fx + 14, hy - 20], fill=gl_col, width=8)
-            d.line([fx - 98, hy - 38, fx - 68, hy - 38], fill=WHITE, width=3)
-            d.line([fx + 30, hy - 38, fx + 60, hy - 38], fill=WHITE, width=3)
+            gw = max(7, int(round(8 * s)))
+            d.rounded_rectangle([fx - 114 * s, hy - 50 * s, fx - 14 * s, hy + 16 * s], radius=int(round(16 * s)), outline=gl_col, width=gw)
+            d.rounded_rectangle([fx + 14 * s, hy - 50 * s, fx + 114 * s, hy + 16 * s], radius=int(round(16 * s)), outline=gl_col, width=gw)
+            d.line([fx - 14 * s, hy - 20 * s, fx + 14 * s, hy - 20 * s], fill=gl_col, width=gw)
+            d.line([fx - 98 * s, hy - 38 * s, fx - 68 * s, hy - 38 * s], fill=WHITE, width=3)
+            d.line([fx + 30 * s, hy - 38 * s, fx + 60 * s, hy - 38 * s], fill=WHITE, width=3)
 
             # Nose bridge
-            d.line([fx + 1, hy - 12, fx + 1 + yaw_cur * 6, hy + 38], fill=SKIN_HI, width=8)
-            d.arc([fx - 18, hy + 10, fx + 18, hy + 54], start=35, end=145, fill=SKIN_SH, width=5)
+            d.line([fx + 1 * s, hy - 12 * s, fx + 1 * s + yaw_cur * 6 * s, hy + 38 * s], fill=SKIN_HI, width=int(round(8 * s)))
+            d.arc([fx - 18 * s, hy + 10 * s, fx + 18 * s, hy + 54 * s], start=35, end=145, fill=SKIN_SH, width=int(round(5 * s)))
 
             # Audio-reactive mouth (clean skin gap below mustache)
-            my = hy + 108
+            my = hy + 108 * s
             if amp < 0.08:
-                d.arc([fx - 38, my - 16, fx + 38, my + 20], start=15, end=165, fill=WHITE, width=7)
+                d.arc([fx - 38 * s, my - 16 * s, fx + 38 * s, my + 20 * s], start=15, end=165, fill=WHITE, width=int(round(7 * s)))
             elif amp < 0.30:
-                oh = int(12 + amp * 42)
-                d.rounded_rectangle([fx - 34, my - 4, fx + 34, my + oh], radius=14, fill=MOUTH_IN)
-                d.rounded_rectangle([fx - 24, my - 1, fx + 24, my + 7], radius=4, fill=WHITE)
+                oh = int(round((12 + amp * 42) * s))
+                d.rounded_rectangle([fx - 34 * s, my - 4 * s, fx + 34 * s, my + oh], radius=int(round(14 * s)), fill=MOUTH_IN)
+                d.rounded_rectangle([fx - 24 * s, my - 1 * s, fx + 24 * s, my + 7 * s], radius=int(round(4 * s)), fill=WHITE)
             else:
-                oh = int(18 + amp * 50)
-                ow = int(36 + amp * 14)
-                d.rounded_rectangle([fx - ow, my - 6, fx + ow, my + oh], radius=22, fill=MOUTH_IN)
-                d.rounded_rectangle([fx - ow + 8, my - 3, fx + ow - 8, my + 10], radius=5, fill=WHITE)
-                d.ellipse([fx - 18, my + oh - 20, fx + 18, my + oh - 1], fill=TONGUE)
+                oh = int(round((18 + amp * 50) * s))
+                ow = int(round((36 + amp * 14) * s))
+                d.rounded_rectangle([fx - ow, my - 6 * s, fx + ow, my + oh], radius=int(round(22 * s)), fill=MOUTH_IN)
+                d.rounded_rectangle([fx - ow + 8 * s, my - 3 * s, fx + ow - 8 * s, my + 10 * s], radius=int(round(5 * s)), fill=WHITE)
+                d.ellipse([fx - 18 * s, my + oh - 20 * s, fx + 18 * s, my + oh - 1], fill=TONGUE)
 
             # Active pointing / presenting / CTA arms drawn IN FRONT of the torso
             if pl_cur >= 0.35:
-                draw_arm_and_hand(d, l_sh, l_el, l_hand, side=-1, raised=pl_cur, gesture=gest)
+                draw_arm_and_hand(img, d, l_sh, l_el, l_hand, side=-1, raised=pl_cur, gesture=gest)
             if pr_cur >= 0.35:
-                draw_arm_and_hand(d, r_sh, r_el, r_hand, side=1, raised=pr_cur, gesture=gest)
+                draw_arm_and_hand(img, d, r_sh, r_el, r_hand, side=1, raised=pr_cur, gesture=gest)
 
             proc.stdin.write(img.tobytes())
     finally:
