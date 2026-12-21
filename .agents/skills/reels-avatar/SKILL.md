@@ -26,8 +26,9 @@ poses, and muxes `voice_final.wav` into the video so `avatar_sync.py` locks at +
 - Sleek dark rectangular glasses with a subtle lens sheen.
 - A soft, short contoured beard in the hair's dark brown, feathered along the jaw, with a skin gap under the
   mustache. Never a grey patch or a blocky half circle.
-- Crisp cream collared button-down shirt under a hip-length maroon jacket (#4A0F14 / #26070A) with real shoulders
-  and a rounded hem. Arms are tapered sleeves attached at the shoulders with a soft blurred inner shadow and cream
+- Crisp cream collared button-down shirt under a maroon jacket (#4A0F14 / #26070A) with real shoulders, open
+  over the shirt and running off the bottom of the frame: framed from the waist up like a creator on camera, no
+  legs or feet (a full body would shrink the face on a phone). Arms are tapered sleeves attached at the shoulders with a soft blurred inner shadow and cream
   cuffs; a resting arm sits behind the body, a pointing arm in front. Never arms floating beside the body.
 - Background: a warm cream-to-sand studio spotlight with a soft edge vignette. No circle or ring behind the head.
 

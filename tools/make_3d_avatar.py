@@ -9,8 +9,8 @@ Look & motion:
 - Scaled head group (HEAD_SCALE = 1.14) so shoulders (~700px) stay ~2x head width (~360px)
 - Solid swept-forward dark hair silhouette with curved highlight strands & forehead shadow
 - Short tapered sideburns tucked behind visible ears, warm dark-brown contoured beard
-- Hip-length 3D-shaded maroon jacket (~650px below shoulders) with gently rounded hem,
-  slight open front showing the cream shirt below the last button, framed from the hips up
+- 3D-shaded maroon jacket with real shoulders, open front over the cream shirt, running off the
+  bottom edge of the frame (presenter framed from the waist up, like a creator on camera)
 - Shoulder-anchored tapered sleeves with soft Gaussian-blurred inner shadows & cream cuffs
 - Tapered neck with soft under-jaw shadow into a cream collared shirt
 - Clean warm studio spotlight gradient (no circle behind the head)
@@ -186,7 +186,7 @@ def _quad_bezier(p0, p1, p2, steps: int = 16):
     return pts
 
 
-def make_shaded_torso(w: int = 760, h: int = 760):
+def make_shaded_torso(w: int = 760, h: int = 1140):
     """Hip-length 3D-shaded maroon jacket (~650px below the shoulders, ~700px wide at shoulders
     so shoulders stay ~2x head width) with a gently rounded hem and slight open front showing
     the cream shirt below the last button.
@@ -198,8 +198,10 @@ def make_shaded_torso(w: int = 760, h: int = 760):
     # Shoulders at y ~ 95, hem ending at y ~ 745 (~650 px below shoulders)
     shoulder_half = 350.0  # 700 px wide (~2x 360px head width)
     hip_half = 294.0
-    hem_y = 742.0
-    open_y = 716.0  # slight open front notch at bottom center
+    # Presenter framing: the jacket runs off the bottom edge of the frame (like a creator filmed
+    # from the waist up), so the hem sits below the sprite and the open front runs to the bottom.
+    hem_y = h + 60.0
+    open_y = h + 30.0
 
     # Build smooth rounded-hem silhouette with open front notch
     hem_right = _quad_bezier((cx + hip_half, hem_y - 46), (cx + hip_half - 10, hem_y), (cx + hip_half - 78, hem_y), 10)
@@ -568,7 +570,7 @@ def main():
     head_sprite, head_mask = make_shaded_head(s)
     hw, hh = head_sprite.size
     beard_sprite = make_beard_mask(head_mask, s)
-    torso_sprite = make_shaded_torso(760, 760)
+    torso_sprite = make_shaded_torso(760, H - 852 + 80)  # tall enough to run off the frame bottom
     tw, th = torso_sprite.size
     fringe_shadow = make_fringe_shadow(s)
 
@@ -625,7 +627,7 @@ def main():
                 draw_arm_and_hand(img, d, r_sh, r_el, r_hand, side=1, raised=pr_cur, gesture=gest)
 
             # Cream collared button-down shirt (ends cleanly just under the open jacket hem!)
-            shirt_bot = sh_y + 754
+            shirt_bot = H + 20  # shirt runs off the bottom with the jacket
             d.polygon([
                 (cx - 112, sh_y + 22), (cx + 112, sh_y + 22),
                 (cx + 84, shirt_bot), (cx - 84, shirt_bot)
@@ -637,12 +639,12 @@ def main():
             # Shirt placket, collar flaps & buttons (above the open-front hem)
             d.polygon([
                 (cx - 108, sh_y + 22), (cx + 108, sh_y + 22),
-                (cx + 76, sh_y + 610), (cx - 76, sh_y + 610)
+                (cx + 64, shirt_bot), (cx - 64, shirt_bot)
             ], fill=SHIRT_BASE)
             d.line([(cx, sh_y + 110), (cx, shirt_bot - 14)], fill=SHIRT_SH, width=4)
             d.polygon([(cx - 104, sh_y + 24), (cx - 22, sh_y + 124), (cx - 74, sh_y + 148)], fill=WHITE, outline=SHIRT_SH, width=3)
             d.polygon([(cx + 104, sh_y + 24), (cx + 22, sh_y + 124), (cx + 74, sh_y + 148)], fill=WHITE, outline=SHIRT_SH, width=3)
-            for by in (205, 295, 385, 475, 565):
+            for by in (205, 295, 385, 475, 565, 655, 745, 835, 925, 1015):
                 d.ellipse([cx - 6, sh_y + by, cx + 6, sh_y + by + 12], fill=SHIRT_SH)
 
             # Shorter tapered neck into the collar + soft under-jaw shadow
